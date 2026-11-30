@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Stage the installable plugin tree, with the six binaries inside, into OUT.
 # Usage: scripts/build-plugin.sh OUT [VERSION]
-# VERSION defaults to the content of the VERSION file.
+# VERSION (MAJOR.MINOR.PATCH, no leading v) is written into the staged
+# plugin.json and the binaries. It defaults to the content of the VERSION file.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${1:?usage: build-plugin.sh OUT [VERSION]}"
@@ -10,9 +11,9 @@ if [ -z "$VERSION" ]; then
   [ -f "$ROOT/VERSION" ] || { echo "build-plugin.sh: no VERSION argument and no VERSION file" >&2; exit 2; }
   VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
 fi
-case "$VERSION" in
-  '' | *[!0-9A-Za-z.+-]* | -* ) echo "build-plugin.sh: bad version: $VERSION" >&2; exit 2 ;;
-esac
+if ! printf '%s\n' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+  echo "build-plugin.sh: bad version: '$VERSION' (want MAJOR.MINOR.PATCH)" >&2; exit 2
+fi
 P="$ROOT/plugin"
 
 # OUT is deleted and rebuilt, so refuse anything that is not a previous
@@ -42,7 +43,9 @@ for t in darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64 windows
   ( cd "$ROOT" && CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=$VERSION" -o "$OUT/bin/bash-lsp-$os-$arch$ext" ./cmd/bash-lsp )
 done
 cp "$ROOT/scripts/plugin-launcher.sh" "$OUT/bin/bash-lsp"
-cp "$P/.claude-plugin/plugin.json" "$OUT/.claude-plugin/"
+# The shipped manifest carries the build version, never the source copy's.
+[ "$(grep -c '^  "version": "[^"]*",\{0,1\}$' "$P/.claude-plugin/plugin.json")" = 1 ] || { echo "build-plugin.sh: plugin.json needs exactly one top-level \"version\" line" >&2; exit 2; }
+sed "s/^  \"version\": \"[^\"]*\"/  \"version\": \"$VERSION\"/" "$P/.claude-plugin/plugin.json" > "$OUT/.claude-plugin/plugin.json"
 cp "$P/.lsp.json" "$OUT/"
 cp -R "$P/hooks" "$OUT/hooks"
 cp "$ROOT/LICENSE" "$ROOT/THIRD_PARTY_NOTICES.md" "$P/README.md" "$OUT/"

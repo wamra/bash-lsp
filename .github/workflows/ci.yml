@@ -76,8 +76,15 @@ jobs:
           go-version-file: go.mod
       - name: Build and check the plugin tree
         run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then scripts/build-plugin.sh "$RUNNER_TEMP/plugin" "${GITHUB_REF_NAME#v}"; else scripts/build-plugin.sh "$RUNNER_TEMP/plugin"; fi
-          scripts/check-plugin.sh "$RUNNER_TEMP/plugin"
+          # A tag build ships the tag's version. A by-hand build has no tag
+          # and ships the version in the VERSION file.
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            v="${GITHUB_REF_NAME#v}"
+          else
+            v="$(tr -d '[:space:]' < VERSION)"
+          fi
+          scripts/build-plugin.sh "$RUNNER_TEMP/plugin" "$v"
+          scripts/check-plugin.sh "$RUNNER_TEMP/plugin" "$v"
       - name: Push the plugin branch
         working-directory: ${{ runner.temp }}/plugin
         run: |
