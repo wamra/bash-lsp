@@ -3,6 +3,10 @@
 Newest first. Version 0.4.0 is the first version number. Every benchmark count
 names the result file it was read from.
 
+## 1.0.0
+
+The 0.4.0 feature set, released as 1.0.0. The shipped plugin version now comes from the release tag, and the build fails if it is missing or not MAJOR.MINOR.PATCH.
+
 ## 0.4.0 - preview
 
 The first public version. What it contains:
